@@ -157,7 +157,10 @@ static int nodeLayout(void* handle, void* sym)
 //
 void* corPluginOpen(const char* path, const char* symbolName, char* errorBuf, int errorBufSize)
 {
-  if (errorBuf != NULL && errorBufSize > 0)
+  if (errorBufSize <= 0)
+    errorBuf = NULL;
+
+  if (errorBuf != NULL)
     errorBuf[0] = 0;
 
   if (access(path, F_OK) != 0)
@@ -253,10 +256,6 @@ void corPluginCloseAll(void)
 
 // -----------------------------------------------------------------------------
 //
-// corPluginScanNames -
-//
-// -----------------------------------------------------------------------------
-//
 // CORPLUGIN_SCAN_MAX / CORPLUGIN_NAME_MAX - bounds for corPluginScanNames
 //
 // A plugin category holds a handful of .so files; both bounds are far above
@@ -289,6 +288,9 @@ static int nameCompare(const void* p1, const void* p2)
 //
 const char* corPluginScanNames(const char* dirPath, char sep, char* buf, int bufSize)
 {
+  if (bufSize <= 0)
+    return NULL;
+
   DIR* dir = opendir(dirPath);
   if (dir == NULL)
     return NULL;
@@ -328,15 +330,16 @@ const char* corPluginScanNames(const char* dirPath, char sep, char* buf, int buf
   for (int ix = 0; ix < count; ix++)
   {
     int nameLen = strlen(nameV[ix]);
+    int sepLen  = (pos > 0)? 1 : 0;
 
-    if (ix > 0 && pos < bufSize - 1)
+    if (pos + sepLen + nameLen >= bufSize)
+      continue;                                         // a name that does not fit is left out, its separator with it
+
+    if (sepLen == 1)
       buf[pos++] = sep;
 
-    if (pos + nameLen < bufSize)
-    {
-      memcpy(buf + pos, nameV[ix], nameLen);
-      pos += nameLen;
-    }
+    memcpy(buf + pos, nameV[ix], nameLen);
+    pos += nameLen;
   }
 
   buf[pos] = '\0';
@@ -351,6 +354,9 @@ const char* corPluginScanNames(const char* dirPath, char sep, char* buf, int buf
 //
 void corPluginResolve(const char* pluginBaseDir, const char* category, const char* subcategory, const char* name, char* pathOut, int pathSize)
 {
+  if (pathSize <= 0)
+    return;
+
   if (strchr(name, '/') != NULL)
   {
     strncpy(pathOut, name, pathSize - 1);
@@ -377,25 +383,23 @@ void corPluginArgUpdate(const char* argLongName, const char* subDir)
   static char  namesBufV[ARG_UPDATE_MAX][256];
   static int   namesBufIx = 0;
 
-  if (baseDir == NULL || namesBufIx >= ARG_UPDATE_MAX)
+  if (baseDir == NULL || corArgInfoV == NULL || namesBufIx >= ARG_UPDATE_MAX)
     return;
 
   char dirPath[512];
   snprintf(dirPath, sizeof(dirPath), "%s/%s", baseDir, subDir);
 
-  char* buf = namesBufV[namesBufIx];
-  const char* names = corPluginScanNames(dirPath, '|', buf, sizeof(namesBufV[0]));
-
-  if (names == NULL)
-    return;
-
-  namesBufIx++;
-
   for (int i = 0; corArgInfoV[i].type != CorArgEnd; i++)
   {
     if (corArgInfoV[i].longName != NULL && strcmp(corArgInfoV[i].longName, argLongName) == 0)
     {
-      corArgInfoV[i].description = buf;
+      char* buf = namesBufV[namesBufIx];
+
+      if (corPluginScanNames(dirPath, '|', buf, sizeof(namesBufV[0])) != NULL)
+      {
+        corArgInfoV[i].description = buf;
+        namesBufIx++;                                   // the buffer is the option's from now on
+      }
       break;
     }
   }
