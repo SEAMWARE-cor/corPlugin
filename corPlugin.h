@@ -98,6 +98,7 @@ extern void corPluginCloseAll(void);
 //
 // Writes names (with .so suffix stripped) joined by `sep` into buf.
 // E.g. corPluginScanNames(".../db/currentState", '|', buf, 256) -> "dummy|mongoc"
+// A name that does not fit in what is left of buf is left out.
 // Returns buf on success, NULL if directory doesn't exist or has no .so files.
 //
 extern const char* corPluginScanNames(const char* dirPath, char sep, char* buf, int bufSize);

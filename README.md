@@ -141,3 +141,18 @@ that loads it. A contract version a host defines for its plugin structs (coraine
 - [`corArgs`](https://github.com/SEAMWARE-cor/corArgs) — CLI argument handling (used by `corPluginArgUpdate`)
 - [`corTree`](https://github.com/SEAMWARE-cor/corTree) — `CorNode.h` only, for `corNodeLayout` (the layout check); nothing linked
 - `dl` — the dynamic-loader (`dlopen`/`dlsym`/`dladdr`/`dlclose`)
+
+## Unit tests
+
+```sh
+make test                  # build and run them: obj/<build>/corPluginTest
+make test T=<text>         # only those with the text in their name (<file>.<test>)
+make test-san              # under the address and undefined-behaviour sanitizers
+make test-valgrind         # under valgrind: an error or a leak fails the test it is in
+make coverage              # the lines of each source file, and how many of them the tests ran
+make arm64-test            # built for aarch64, run under QEMU
+```
+
+The tests are in `test/`, on corBase's runner (corBase's README, "Unit tests"); `test/mocks.h` has the functions a test can
+replace. They link the sibling libraries (`../corTree`, `../corArgs`, `../corAlloc`, `../corLog`, `../corBase`), built. CI runs all of this for every pull request, on x86-64 and ARM, and the
+tests on macOS.
